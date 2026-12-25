@@ -1,0 +1,110 @@
+<script>
+const D=__DATA__,C=__CFG__;
+const $=q=>document.querySelector(q),S=D.scenes,KEY=C.key;
+let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let fx=0,cutv=0;
+let cur=0,hint=null,exi=0,tt=0;
+const of=i=>st[S[i].id]||(st[S[i].id]={f:[],r:[]});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const shown=i=>{const o=of(i);return new Set([...o.f,...o.r])};
+const plain=h=>h.replace(/<[^>]+>/g,"");
+/* 首頁：打開的立體書，一張圖一個跨頁 */
+let hc=0,flip=0;const ROOM=["#ddd7f4","#d2e4f5","#f6e8bb","#f6d3da"],RM=matchMedia("(prefers-reduced-motion:reduce)");
+function page(){const s=S[hc],B=$("#book"),n=shown(hc).size;B.style.setProperty("--room",ROOM[hc%4]);
+ const src=C.pop?`img/${s.id}_bg.webp`:`img/${s.id}.webp`;document.querySelectorAll(".half").forEach(h=>h.style.backgroundImage=`url(${src})`);$(".pp").style.backgroundImage=C.pop?`url(img/${s.id}_p.webp)`:"none";
+ $("#sgN").textContent=s.spots.length;$("#go").textContent=s.title;$("#go").setAttribute("aria-label","開始找："+s.title);
+ document.querySelectorAll(".sc").forEach((e,i)=>e.classList.toggle("on",i===hc))}
+function turn(i){const d=i>hc||(hc===S.length-1&&i===S.length)?1:-1;i=(i+S.length)%S.length;if(i===hc||flip)return;const B=$("#book"),L=$(".leaf"),pre=new Image();pre.src=C.pop?`img/${S[i].id}_bg.webp`:`img/${S[i].id}.webp`;if(C.pop)new Image().src=`img/${S[i].id}_p.webp`;
+ if(RM.matches||!L.animate){hc=i;page();return}
+ flip=1;B.classList.add("fold");setTimeout(()=>{B.classList.add("hid");L.style.visibility="visible";const k=[{transform:"rotateY(0deg)"},{transform:"rotateY(-90deg)",offset:.5},{transform:"rotateY(-180deg)"}];
+ L.animate(d>0?k:[k[2],k[1],k[0]].map((q,j)=>({transform:q.transform,offset:j/2})),{duration:560,easing:"ease-in-out"}).onfinish=()=>{L.style.visibility="hidden";hc=i;page();B.classList.remove("hid");requestAnimationFrame(()=>requestAnimationFrame(()=>{B.classList.remove("fold");flip=0}))}},230)}
+function home(){setFix(0);$("#play").classList.remove("on","big");$("#bBig").textContent="放大圖片";$("#home").classList.add("on");
+ $("#grid").innerHTML=S.map((s,i)=>{const n=shown(i).size;return `<button class="sc" data-i="${i}"><img src="img/${s.id}_s.webp" alt=""><strong>${s.title}</strong>${n?`<em>${n===s.spots.length?"找完了":n+" / "+s.spots.length}</em>`:""}</button>`}).join("");page();scrollTo(0,0)}
+$("#grid").onclick=e=>{const b=e.target.closest(".sc");if(!b)return;const i=+b.dataset.i;if(i===hc||innerWidth<=820)open_(i);else turn(i)};
+$("#go").onclick=e=>{e.stopPropagation();if(!flip)open_(hc)};$("#hPrev").onclick=e=>{e.stopPropagation();turn(hc-1)};$("#hNext").onclick=e=>{e.stopPropagation();turn(hc+1)};
+{let x0=null,sw=0;const T=$("#stage");T.addEventListener("pointerdown",e=>{x0=e.clientX;sw=0});T.addEventListener("pointerup",e=>{if(x0!==null&&Math.abs(e.clientX-x0)>45){sw=1;turn(hc+(e.clientX<x0?1:-1))}x0=null});
+T.addEventListener("click",e=>{if(sw){sw=0;return}if(!e.target.closest("#cap")&&!flip)open_(hc)});
+T.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"&&!RM.matches){const b=T.getBoundingClientRect();$("#book").style.setProperty("--tz",((e.clientX-b.left)/b.width-.5)*-5+"deg")}});T.addEventListener("pointerleave",()=>$("#book").style.setProperty("--tz","0deg"))}
+$("#rand").onclick=()=>{let p=S.map((_,i)=>i).filter(i=>!shown(i).size&&i!==hc);if(!p.length)p=S.map((_,i)=>i).filter(i=>i!==hc);turn(p[Math.random()*p.length|0])};
+$("#reset").onclick=()=>{st={};save();home()};
+/* 遊戲 */
+function open_(i){cur=hc=(i+S.length)%S.length;hint=null;setFix(0);toast();closeAll();$("#home").classList.remove("on");$("#play").classList.add("on");const s=S[cur];
+ $("#im").src=`img/${s.id}.webp`;$("#im").alt=s.title;$("#im2").src=`img/${s.id}_ok.webp`;$("#im2").alt=s.title+"，"+C.a;$("#ti").textContent=s.title;$("#story").innerHTML=s.story;draw();scrollTo(0,0);const B=$("#imgbox");B.classList.remove("up");void B.offsetWidth;B.classList.add("up")}
+function ell(r,c,x=""){const a=r[0]*16,b=r[1]*9,rx=r[2]*16,ry=r[3]*9;return `<ellipse class="ring ${c}" pathLength="1" cx="${a}" cy="${b}" rx="${rx}" ry="${ry}" transform="rotate(-4 ${a} ${b})" ${x}/>`}
+function setFix(v){fx=v;$("#play").classList.toggle("fixm",!!v)}
+function setCut(x){cutv=Math.max(0,Math.min(100,x));$("#aft").style.clipPath=`inset(0 0 0 ${cutv}%)`;$("#cut").style.left=cutv+"%";$("#cut").style.visibility=cutv<=0||cutv>=100?"hidden":"";$("#labB").style.opacity=cutv>14?1:0;$("#labA").style.opacity=cutv<86?1:0;$("#bSwap").textContent=cutv<50?C.toB:C.toA}
+let an=0;function glide(to){cancelAnimationFrame(an);const a=cutv,t0=performance.now(),D=matchMedia("(prefers-reduced-motion:reduce)").matches?1:1100;(function f(t){const k=Math.min(1,Math.max(0,(t-t0)/D)),e=k*k*(3-2*k);setCut(a+(to-a)*e);if(k<1)an=requestAnimationFrame(f)})(t0)}
+function showFix(){const s=S[cur];hint=null;toast();setFix(1);draw();$("#story").innerHTML=s.good;
+ $("#ov2").innerHTML=s.spots.map((p,k)=>{const r=p.ok,cx=Math.min(1570,Math.max(30,r[0]*16-r[2]*16*.72)),cy=Math.max(30,r[1]*9-r[3]*9*.72);return `${ell(r,"w")}${ell(r,"g")}<g class="num g"><circle cx="${cx}" cy="${cy}" r="25"/><text x="${cx}" y="${cy+12}">${k+1}</text></g>`}).join("");
+ $("#cnt").innerHTML=C.a;$("#slots").innerHTML=s.spots.map((p,k)=>`<button class="slot g" data-k="${k}"><i>${k+1}</i><span>${p.do}</span></button>`).join("");
+ const o=of(cur);s.spots.forEach((_,k)=>{if(!o.f.includes(k)&&!o.r.includes(k))o.r.push(k)});save();setCut(100);glide(0);toast("左右拉動，比一比前後",4000)}
+function hideFix(){cancelAnimationFrame(an);setFix(0);$("#story").innerHTML=S[cur].story;toast();draw()}
+{let dn=0,mv=0,x0=0;const P=$("#pic"),X=e=>{const b=P.getBoundingClientRect();return(e.clientX-b.left)/b.width*100};
+P.addEventListener("pointerdown",e=>{if(!fx)return;dn=1;mv=0;x0=e.clientX;cancelAnimationFrame(an);try{P.setPointerCapture(e.pointerId)}catch(_){}});
+P.addEventListener("pointermove",e=>{if(!fx||!dn)return;if(Math.abs(e.clientX-x0)>6)mv=1;if(mv)setCut(X(e))});
+P.addEventListener("pointercancel",()=>dn=0);
+P.addEventListener("pointerup",e=>{if(!fx||!dn)return;dn=0;if(mv)return;const b=P.getBoundingClientRect(),x=X(e),y=(e.clientY-b.top)/b.height*100;let q=null;S[cur].spots.forEach((p,k)=>{const r=x>=cutv?p.ok:p.ring,d=((x-r[0])/r[2])**2+((y-r[1])/r[3])**2;if(d<=1.15&&(!q||d<q.d))q={k,d}});if(q)setTimeout(()=>explain(q.k),0);else glide(x<cutv?Math.max(0,x):x)})}
+$("#bFix").onclick=showFix;$("#bBack").onclick=hideFix;$("#bSwap").onclick=()=>glide(cutv<50?100:0);
+function draw(nw=-1){const s=S[cur],o=of(cur),sh=shown(cur);let h="";
+ if(hint&&hint.lv===2){const r=s.spots[hint.k].ring,q=hint.k%2?1:-1,x=Math.min(1320,Math.max(280,r[0]*16+q*70)),y=Math.min(640,Math.max(260,r[1]*9-q*40)),R=Math.max(255,r[2]*16+95,r[3]*9+95);
+  h+=`<defs><mask id="m"><rect width="1600" height="900" fill="#fff"/><circle cx="${x}" cy="${y}" r="${R}" fill="#000"/></mask></defs><rect width="1600" height="900" fill="#1f1b26" opacity=".72" mask="url(#m)"/>`}
+ s.spots.forEach((p,k)=>{if(!sh.has(k))return;const rv=!o.f.includes(k),r=p.ring,cx=Math.min(1570,Math.max(30,r[0]*16-r[2]*16*.72)),cy=Math.max(30,r[1]*9-r[3]*9*.72);
+  h+=`<g class="${k===nw?"new":""}">${ell(r,"w")}${ell(r,"c"+(rv?" rv":""),rv?'pathLength="1000"':"").replace('pathLength="1" ',rv?"":'pathLength="1" ')}</g><g class="num ${rv?"rv":""}"><circle cx="${cx}" cy="${cy}" r="25"/><text x="${cx}" y="${cy+12}">${k+1}</text></g>`});
+ $("#ov").innerHTML=h;
+ $("#cnt").innerHTML=`找到 <b>${o.f.length}</b> / ${s.spots.length}`;
+ $("#slots").innerHTML=s.spots.map((p,k)=>`<button class="slot ${o.f.includes(k)?"f":sh.has(k)?"r":""}" data-k="${k}" ${sh.has(k)?"":"disabled"}><i>${k+1}</i><span>${sh.has(k)?p.name:"還沒找到"}</span></button>`).join("");
+ $("#bHint").disabled=$("#bRev").disabled=sh.size===s.spots.length;$("#bHint").style.opacity=$("#bRev").style.opacity=sh.size===s.spots.length?.4:1;$("#bFix").classList.toggle("pri",sh.size===s.spots.length);$("#bNext").classList.toggle("pri",sh.size!==s.spots.length)}
+/* 小提示：貼在剛剛點的地方旁邊，避開還沒找到的位置；手機放在圖片下方 */
+let at=null;
+function place(t){t.style.cssText="";if(innerWidth<=820)return;const b=$("#pic").getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight,g=b.height*.02,sh=shown(cur),T=[];
+ S[cur].spots.forEach((p,k)=>{if(fx||!sh.has(k))(fx?[p.ok]:[p.ring,...p.hit]).forEach(r=>T.push([(r[0]-r[2])*b.width/100,(r[1]-r[3])*b.height/100,(r[0]+r[2])*b.width/100,(r[1]+r[3])*b.height/100]))});
+ const P=[];for(const y of [b.height-h-g,g])for(const x of [(b.width-w)/2,g,b.width-w-g])P.push([x,y]);
+ if(at)for(const dy of [at[3]+g,-at[3]-h-g])for(const dx of [-w/2,0,-w])P.push([at[0]+dx,at[1]+dy]);
+ let best=null;for(let [x,y] of P){x=Math.min(b.width-w-g,Math.max(g,x));y=Math.min(b.height-h-g,Math.max(g,y));let a=T.reduce((n,q)=>n+Math.max(0,Math.min(x+w,q[2])-Math.max(x,q[0]))*Math.max(0,Math.min(y+h,q[3])-Math.max(y,q[1])),0)*50;
+  if(at){const ox=Math.max(0,Math.min(x+w,at[0]+at[2])-Math.max(x,at[0]-at[2])),oy=Math.max(0,Math.min(y+h,at[1]+at[3])-Math.max(y,at[1]-at[3]));a+=ox*oy*8+Math.hypot(x+w/2-at[0],y+h/2-at[1])*3}
+  if(!best||a<best.a-1)best={a,x,y}}
+ t.style.left=best.x+"px";t.style.top=best.y+"px"}
+function toast(h,ms){clearTimeout(tt);const t=$("#toast");t.hidden=!h;t.innerHTML=h?(h[0]==="<"?h:`<span>${h}</span>`)+`<button class="tx" aria-label="關閉"></button>`:"";if(h)place(t);at=null;if(ms)tt=setTimeout(()=>t.hidden=true,ms)}
+const MISS=C.miss;let mi=0;
+$("#pic").onclick=e=>{if(fx)return;const s=S[cur],b=$("#pic").getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top,sh=shown(cur);let best=null;
+ s.spots.forEach((p,k)=>[p.ring,...(p.hit||[])].forEach(r=>{const rx=Math.max(r[2]*b.width/100,22),ry=Math.max(r[3]*b.height/100,22),d=((x-r[0]*b.width/100)/rx)**2+((y-r[1]*b.height/100)/ry)**2;if(d<=1.12&&(!best||(sh.has(best.k)&&!sh.has(k))||(sh.has(best.k)===sh.has(k)&&d<best.d)))best={k,d}}));
+ if(!best){at=[x,y,20,20];toast(MISS[mi++%3],2000);return}
+ if(sh.has(best.k)){explain(best.k);return}
+ of(cur).f.push(best.k);save();if(hint&&hint.k===best.k)hint=null;draw(best.k);ding();
+ const all=shown(cur).size===s.spots.length;{const r=s.spots[best.k].ring;at=[r[0]*b.width/100,r[1]*b.height/100,r[2]*b.width/100,r[3]*b.height/100]}toast(`<span>${all?"全部找到了":s.spots[best.k].name}</span><button class="tb" data-x="${best.k}">看說明</button>${all?`<button class="tb" data-ok="1">${C.see}</button>`:""}`,all?0:6000)};
+$("#toast").onclick=e=>{e.stopPropagation();const b=e.target.closest("button");if(b){toast();if(b.dataset.ok)showFix();else if(b.dataset.x)explain(+b.dataset.x)}};
+$("#slots").onclick=e=>{const b=e.target.closest(".slot");if(b&&!b.disabled)explain(+b.dataset.k)};
+$("#bHint").onclick=()=>{const s=S[cur],sh=shown(cur);if(!hint||sh.has(hint.k)||hint.lv===2){const l=s.spots.map((_,k)=>k).filter(k=>!sh.has(k)),p=hint?l.find(k=>k>hint.k):undefined;hint={k:p??l[0],lv:1}}else hint.lv=2;
+ toast(hint.lv===1?`<span>${s.spots[hint.k].clue}</span>`:`<span>${s.spots[hint.k].clue}</span>`);draw()};
+$("#bRev").onclick=()=>{const o=of(cur);S[cur].spots.forEach((_,k)=>{if(!o.f.includes(k)&&!o.r.includes(k))o.r.push(k)});hint=null;save();draw();toast(`<span>點圈圈看說明</span><button class="tb" data-ok="1">${C.see}</button>`,7000)};
+$("#bBig").onclick=()=>{const b=$("#play").classList.toggle("big");$("#bBig").textContent=b?"縮回來":"放大圖片"};
+$("#bHome").onclick=home;$("#bNext").onclick=()=>open_(cur+1);$("#bPrev").onclick=()=>open_(cur-1);
+/* 說明 */
+const link=i=>{const s=D.sources[i];return s.u?`<a href="${s.u}" target="_blank" rel="noopener">${s.s}</a>`:s.s};
+function explain(k){exi=k;const s=S[cur],p=s.spots[k];$("#ex").classList.add("on");$("#exT").textContent=p.name;$("#exC").textContent=fx?"回到圖片":"繼續找";$("#exW").innerHTML=`<small>${C.why}</small><p>${p.why}</p>`;$("#exF").innerHTML=`<small>可以怎麼改</small><p>${p.fix}</p>`;
+ $("#exS").innerHTML="出處："+p.src.map(link).join("、");crop();fitP();$("#exP").style.visibility=$("#exN").style.visibility=shown(cur).size>1?"":"hidden"}
+function crop(){const s=S[cur],p=s.spots[exi];[[".crop.b",p.ring,s.id],[".crop.a",p.ok,s.id+"_ok"]].forEach(([q,r,f])=>{const c=$(q),w=c.clientWidth,h=c.clientHeight,pw=Math.max(r[2]*2.5,r[3]*2.5*.5625*(w/h),26)/100;let W=w/pw,H=W*.5625;if(H<h){H=h;W=H/.5625}
+ const x=Math.min(0,Math.max(w-W,w/2-r[0]/100*W)),y=Math.min(0,Math.max(h-H,h/2-r[1]/100*H));c.style.backgroundImage=`url(img/${f}.webp)`;c.style.backgroundSize=W+"px "+H+"px";c.style.backgroundPosition=x+"px "+y+"px"})}
+function fitP(){if(innerWidth<=820)return;const u=Math.min(innerWidth,innerHeight*1.7778)/100;let f=2.9;const ps=[$("#exW p"),$("#exF p")];do{ps.forEach(p=>p.style.fontSize=f*u+"px");f-=.1}while(f>1.5&&["#exW","#exF"].some(q=>$(q).scrollHeight>$(q).clientHeight+1))}
+const step=d=>{const l=[...shown(cur)].sort((a,b)=>a-b);explain(l[(l.indexOf(exi)+d+l.length)%l.length])};
+$("#exP").onclick=()=>step(-1);$("#exN").onclick=()=>step(1);$("#exC").onclick=()=>$("#ex").classList.remove("on");
+$("#bTalk").onclick=()=>{const s=S[cur];$("#tq").innerHTML=s.talk;$("#tm").innerHTML=s.more.map((m,i)=>`<button class="blk"><small>${C.more[i]}</small><span>${m}</span></button>`).join("");$("#talk").classList.add("on")};
+$("#tkC").onclick=()=>$("#talk").classList.remove("on");$("#tkN").onclick=()=>open_(cur+1);
+/* 放大文字 */
+function zoom(h){$("#zoom").classList.add("on");const b=$("#zt"),d=b.firstElementChild;d.innerHTML=h;let lo=20,hi=Math.min(innerWidth,innerHeight)*.22;for(let i=0;i<12;i++){const m=(lo+hi)/2;d.style.fontSize=m+"px";d.scrollWidth<=b.clientWidth&&d.offsetHeight<=b.clientHeight?lo=m:hi=m}d.style.fontSize=lo+"px"}
+$("#exW").onclick=()=>zoom($("#exW p").innerHTML);$("#exF").onclick=()=>zoom($("#exF p").innerHTML);$("#story").onclick=()=>zoom($("#story").innerHTML);$("#tq").onclick=()=>zoom($("#tq").innerHTML);
+$("#tm").onclick=e=>{const b=e.target.closest(".blk");if(b)zoom(b.querySelector("span").innerHTML)};$("#zoom").onclick=()=>$("#zoom").classList.remove("on");
+document.querySelectorAll(".sheet>.x").forEach(b=>b.onclick=()=>b.closest(".mask").classList.remove("on"));
+function closeAll(){document.querySelectorAll(".mask").forEach(m=>m.classList.remove("on"))}
+["#ex","#talk","#doc"].forEach(q=>$(q).addEventListener("click",e=>{if(e.target===$(q))$(q).classList.remove("on")}));
+const doc=h=>{$("#docS").innerHTML=h;$("#doc").classList.add("on");$("#docS").scrollTop=0};
+if($("#bChk"))$("#bChk").onclick=()=>doc(D.check);
+$("#bGuide").onclick=()=>doc(D.guide);
+$("#bSrc").onclick=()=>doc(`<h2>資料來源</h2><p>說明文字依下列資料改寫；每張說明卡下方也列出對應出處。</p><ul>${D.sources.map(s=>`<li>${s.u?`<a href="${s.u}" target="_blank" rel="noopener">${s.t}</a>`:s.t}</li>`).join("")}</ul>`+C.note);
+let ac;function ding(){try{ac=ac||new AudioContext();[660,880].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.11;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.4)})}catch(e){}}
+addEventListener("keydown",e=>{if(e.key==="Escape"){if($("#zoom").classList.contains("on"))$("#zoom").classList.remove("on");else if(document.querySelector(".mask.on"))closeAll();else if($("#play").classList.contains("big"))$("#bBig").click()}
+ if($("#home").classList.contains("on")&&!document.querySelector(".mask.on")&&/^Arrow(Left|Right)$/.test(e.key)){turn(hc+(e.key==="ArrowRight"?1:-1));return}
+ if(!$("#play").classList.contains("on")||$("#zoom").classList.contains("on"))return;const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0;if(!d)return;if($("#ex").classList.contains("on"))step(d);else if(!document.querySelector(".mask.on"))open_(cur+d)});
+addEventListener("resize",()=>{if($("#ex").classList.contains("on")){crop();fitP()}});
+home();
+</script></body></html>

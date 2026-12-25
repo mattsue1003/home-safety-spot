@@ -40,5 +40,13 @@ for s in SC:
     t['spots']=[{**p,'ring':pc(p['ring']),'ok':pc(p['ok']),'hit':[pc(h) for h in p['hit']]} for p in s['spots']]
     out.append(t)
 D=dict(scenes=out,sources=[dict(s=a,t=b,u=c) for a,b,c in SRC],guide=GUIDE)
-open('index.html','w').write(open('src.html').read().replace('__DATA__',json.dumps(D,ensure_ascii=False)))
+C=dict(key='homesafe1',pop=1,see='看正確做法',a='改善後',toB='看改善前',toA='看改善後',why='為什麼危險',more=['可以接著問','換個角度','帶回家做'],
+ miss=['這裡還好，再看看別處','這裡沒標記，說說你的想法','地上、牆邊、手邊都看看'],
+ note='<h3>圖片</h3><p>場景圖以 Google Gemini 生成，人物為原創角色，不代表真實住家。</p><h3>提醒</h3><p>這份教案用來引導討論，不能取代專業的居家環境評估。需要裝扶手或改造浴室時，可以請職能治療師或撥 1966 長照專線詢問。</p>')
+T=dict(TITLE='居家安全大家來找碴',DESC='12 個居家場景，一起找出可能讓人跌倒、燙傷或失火的地方，再聊聊自己家可以怎麼改。',COVER='#f6d3da',FIT='cover',H1='居家安全',UNIT='個危險',LABB='改善前',LABA='改善後',SEEOK='看正確做法',TALK='聊一聊',CHKBTN='',
+ LEAD='打開這本立體書，<br>每一頁都有<mark>危險的地方</mark>。',
+ STEPS='<li><b>1</b>翻到想玩的那一頁</li><li><b>2</b>覺得危險，就點下去</li><li><b>3</b>看改好的樣子</li><li><b>4</b>聊聊你家可以怎麼改</li>')
+sys.path.insert(0,'../spot-book' if os.path.exists('../spot-book') else 'work')
+from book import render
+open('index.html','w').write(render(D,C,T))
 print(len(out),'scenes',sum(len(s['spots']) for s in out),'spots',os.path.getsize('index.html')//1024,'KB',sum(os.path.getsize('img/'+f) for f in os.listdir('img'))//1024,'KB img')

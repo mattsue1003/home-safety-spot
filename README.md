@@ -8,3 +8,4 @@
 - 圈選座標單位是 1376×774 預覽圖的像素：`(中心x, 中心y, 半寬, 半高)`；`ring` 是改善前、`OK` 是改善後。
 - 檢查圈選：`cd work && python3 ov.py out.jpg s01 s02`。
 - 線上版：https://mattsue1003.github.io/home-safety-spot/
+- `work/layers.py`：產生立體書的人物紙片（`_p.webp`）與背景（`_bg.webp`）；`work/mask/` 是人物遮罩。
